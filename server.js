@@ -123,6 +123,26 @@ const server = http.createServer(async (req, res) => {
       });
       res.end(body);
     } catch (err) {
+      if (!fetchUrl.includes('r.jina.ai')) {
+        try {
+          const fbResponse = await fetch(`https://r.jina.ai/${targetUrl}`, {
+            headers: {
+              'Accept': 'text/html,application/xhtml+xml',
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+            },
+            signal: AbortSignal.timeout(25000)
+          });
+          const fbBody = await fbResponse.text();
+          if (fbResponse.ok && fbBody.length > 500) {
+            res.writeHead(200, {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'no-cache'
+            });
+            res.end(fbBody);
+            return;
+          }
+        } catch (_) {}
+      }
       res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Proxy Error: ' + err.message);
     }

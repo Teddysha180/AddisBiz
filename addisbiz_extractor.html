@@ -1237,11 +1237,47 @@ function extractListings(doc, base, type){
   }
 
   if (type === "ebc") {
+    // 1. First look for .listing-summary cards (most specific and accurate)
+    const summaries = doc.querySelectorAll('.listing-summary');
+    if (summaries.length) {
+      summaries.forEach(card => {
+        const a = card.querySelector('h3 a[href], h2 a[href], a[href*="/business-catalog/"]');
+        if (!a) return;
+        let href; try { href = new URL(a.getAttribute("href") || "", base).href; } catch { return; }
+        href = href.replace(/[?#].*$/, "");
+        if (!/\/business-catalog\/[^\/]+\/[^\/]+\/[^\/]+\.html$/i.test(href)) return;
+        if (/page\d+\.html|add\.html|rss|visit\.html|\/new\.html/i.test(href)) return;
+        if (href === base.replace(/[?#].*$/, "")) return;
+
+        let it = map.get(href);
+        if (!it) {
+          it = {url: href, name: "", type: "ebc"};
+          map.set(href, it);
+          out.push(it);
+        }
+        const text = a.textContent.replace(/\s+/g, " ").trim();
+        if (text && text.length > 2) it.name = text;
+
+        card.querySelectorAll('.fieldRow, .row').forEach(row => {
+          const cap = row.querySelector('.caption')?.textContent.trim();
+          const outVal = row.querySelector('.output, .data')?.textContent.trim();
+          if (cap && outVal) {
+            if (/telephone|ስ\.ቁ|phone/i.test(cap)) it.prefilledPhone = outVal;
+            else if (/fax|ፋክስ/i.test(cap)) it.prefilledFax = outVal;
+            else if (/city|ከተማ/i.test(cap)) it.prefilledCity = outVal;
+          }
+        });
+      });
+      return out;
+    }
+
+    // 2. Fallback to #listings or general links (strictly 3 segments under business-catalog)
     const container = doc.querySelector("#listings, .listings, .art-postcontent") || doc;
     container.querySelectorAll('a[href*="/business-catalog/"]').forEach(el => {
+      if (el.closest('.art-block, aside, #sidebar, .sidebar, .bannergroup')) return;
       let href; try{ href = new URL(el.getAttribute("href") || "", base).href; }catch{ return; }
       href = href.replace(/[?#].*$/, "");
-      if (!/\/business-catalog\/.+\/[^\/]+\.html$/i.test(href)) return;
+      if (!/\/business-catalog\/[^\/]+\/[^\/]+\/[^\/]+\.html$/i.test(href)) return;
       if (/page\d+\.html|add\.html|rss|visit\.html|\/new\.html/i.test(href)) return;
       if (href === base.replace(/[?#].*$/, "")) return;
 
@@ -1497,8 +1533,23 @@ async function crawlList(catInfo, already){
       seen.add(x.url); 
       x.list = catInfo.url; 
       x.categoryTitle = catInfo.title;
-      found.push(x); 
+      found.push(x);
+      if (!rowsByUrl.has(x.url)) {
+        rowsByUrl.set(x.url, {
+          Company: x.name || "Company Listing",
+          Directory: getDirectoryDisplayName(x.type),
+          Telephone: x.prefilledPhone || "",
+          Fax: x.prefilledFax || "",
+          City: x.prefilledCity || "",
+          Location: x.prefilledCity || "",
+          "Source Category": x.categoryTitle || "",
+          "Source List": x.list,
+          "Directory Page": x.url,
+          Status: "Discovered"
+        });
+      }
     });
+    render();
 
     log(`[${getDirectoryDisplayName(type)}] Page ${p}: ${list.length} companies (total ${found.length})`);
     setOrb({big: String(already + found.length), small: "Scanning", scanning: true});
@@ -1693,9 +1744,13 @@ function parseDetail(html, url, it){
     const name = (doc.querySelector("#listing h2, h2.contentheading, h2")?.textContent || "").replace(/\s+/g, " ").trim();
     rec["Company"] = name || it.name;
 
-    doc.querySelectorAll(".fields .row, tr").forEach(row => {
+    if (it.prefilledPhone) rec["Telephone"] = it.prefilledPhone;
+    if (it.prefilledFax) rec["Fax"] = it.prefilledFax;
+    if (it.prefilledCity) { rec["City"] = it.prefilledCity; rec["Location"] = it.prefilledCity; }
+
+    doc.querySelectorAll(".fields .row, .fields .fieldRow, tr").forEach(row => {
       const cap = row.querySelector(".caption, th, td:first-child");
-      const dat = row.querySelector(".data, td:last-child");
+      const dat = row.querySelector(".data, .output, td:last-child");
       if (!cap || !dat) return;
       const rawLabel = cap.textContent.replace(/\s+/g, " ").trim();
       const rawVal = dat.textContent.replace(/\s+/g, " ").trim();
@@ -1778,7 +1833,13 @@ function columns(rows){
   const pref = PREFERRED.filter(k => set.has(k));
   return [...pref, ...[...set].filter(k => !pref.includes(k))];
 }
-function allRows(){ return items.map(it => rowsByUrl.get(it.url)).filter(Boolean); }
+function allRows(){ 
+  if (items.length) {
+    const list = items.map(it => rowsByUrl.get(it.url)).filter(Boolean);
+    if (list.length) return list;
+  }
+  return Array.from(rowsByUrl.values());
+}
 function failedItems(){ return items.filter(it => (rowsByUrl.get(it.url)?.Status || "").startsWith("Failed")); }
 
 function render(){
@@ -1813,6 +1874,7 @@ function render(){
   
   $("#res-count").textContent = rows.length + (rows.length === 1 ? " company" : " companies");
   $("#results").classList.add("show");
+  updateButtons();
 }
 
 function updateButtons(){
