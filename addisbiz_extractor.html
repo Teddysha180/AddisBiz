@@ -193,12 +193,26 @@
     background: var(--fill);
     color: var(--muted);
     border: 1px solid var(--line);
+    text-decoration: none;
+    cursor: pointer;
     transition: all 0.25s var(--ease);
   }
   .badge:hover {
     color: var(--ink);
     border-color: var(--edge-highlight);
     background: var(--fill-hover);
+    transform: translateY(-1px);
+  }
+
+  .company-link {
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+    transition: color 0.2s var(--ease);
+  }
+  .company-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
   }
 
   .glass {
@@ -716,15 +730,14 @@
 <main>
   <h1>Addisbiz</h1>
 
-  <!-- Clean Badges with No Dots -->
+  <!-- Clean Badges with Direct Site Links -->
   <div class="badges">
-    <span class="badge">AddisBiz</span>
-    <span class="badge">2merkato</span>
-    <span class="badge">Ezega</span>
-    <span class="badge">EBD</span>
-    <span class="badge">D&B</span>
-    <span class="badge">ModernTenders</span>
-    <span class="badge">EBC</span>
+    <a href="https://addisbiz.com/" target="_blank" rel="noopener" class="badge">AddisBiz</a>
+    <a href="https://www.2merkato.com/directory/" target="_blank" rel="noopener" class="badge">2merkato</a>
+    <a href="https://businessguide.ezega.com/" target="_blank" rel="noopener" class="badge">Ezega</a>
+    <a href="https://www.ethiopiabusinessdirectory.com/" target="_blank" rel="noopener" class="badge">EBD</a>
+    <a href="https://www.dnb.com/" target="_blank" rel="noopener" class="badge">D&B</a>
+    <a href="https://www.ethiopianbusinesscatalog.com/" target="_blank" rel="noopener" class="badge">EBC</a>
   </div>
 
   <div class="bar glass" id="bar">
@@ -1859,11 +1872,12 @@ function render(){
       const val = r[c] ?? "";
       
       if (c === "Directory Page" && val.startsWith("http")) {
-        td.innerHTML = `<a href="${val}" target="_blank" rel="noopener" class="tbl-link"><span>Open</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg></a>`;
+        td.innerHTML = `<a href="${val}" target="_blank" rel="noopener" class="tbl-link"><span>Open</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M10 14L21 3"/></svg></a>`;
+      } else if (c === "Company" && r["Directory Page"] && String(r["Directory Page"]).startsWith("http")) {
+        td.innerHTML = `<a href="${r["Directory Page"]}" target="_blank" rel="noopener" class="company-link" title="Open listing on site">${val}</a>`;
       } else {
         td.textContent = val;
       }
-
       if (c === "Company") td.className = "company-name";
       if (c === "Categories" || c === "Location" || c === "Address") td.className = "wrap";
       if (c === "Status" && String(val).startsWith("Failed")) td.className = "bad";
