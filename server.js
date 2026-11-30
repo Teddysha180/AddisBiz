@@ -129,18 +129,6 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-      res.writeHead(response.status, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-cache'
-      });
-      res.end(body);
-    } catch (err) {
-      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Proxy Error: ' + err.message);
-    }
-    return;
-  }
-
   // Serve single-file HTML app
   if (parsedUrl.pathname === '/' || parsedUrl.pathname === '/index.html' || parsedUrl.pathname === '/addisbiz_extractor.html') {
     if (fs.existsSync(HTML_FILE)) {
