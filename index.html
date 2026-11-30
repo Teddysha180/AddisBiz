@@ -723,6 +723,8 @@
     <span class="badge">Ezega</span>
     <span class="badge">EBD</span>
     <span class="badge">D&B</span>
+    <span class="badge">ModernTenders</span>
+    <span class="badge">EBC</span>
   </div>
 
   <div class="bar glass" id="bar">
@@ -788,9 +790,10 @@ const PROXIES = {
 let goodProxy = "local";
 
 const PREFERRED = [
-  "#", "Company", "Directory", "Telephone", "Mobile", "Email",
-  "Location", "City", "Address", "Website", "Principal", "Number of Employees",
-  "Categories", "Source Category", "Directory Page", "Status"
+  "#", "Company", "Directory", "Telephone", "Mobile", "Fax", "Email",
+  "Location", "City", "Address", "Website", "Organization", "Title", "Status",
+  "Deadline", "Description", "Principal", "Number of Employees",
+  "Categories", "Source Category", "Directory Page"
 ];
 
 let stopFlag = false, items = [], rowsByUrl = new Map(), running = false, problem = "";
@@ -857,18 +860,22 @@ function identifyDirectory(urlStr) {
     if (host.includes("ezega.com")) return "ezega";
     if (host.includes("ethiopiabusinessdirectory.com")) return "ebd";
     if (host.includes("dnb.com")) return "dnb";
+    if (host.includes("moderntenders.com")) return "moderntenders";
+    if (host.includes("ethiopianbusinesscatalog.com")) return "ebc";
   } catch (_) {}
   return null;
 }
 
 function getDirectoryDisplayName(type) {
   switch(type) {
-    case "addisbiz": return "AddisBiz";
-    case "merkato":  return "2merkato";
-    case "ezega":    return "Ezega";
-    case "ebd":      return "EthiopiaBusinessDirectory";
-    case "dnb":      return "Dun & Bradstreet";
-    default:         return "Directory";
+    case "addisbiz":      return "AddisBiz";
+    case "merkato":       return "2merkato";
+    case "ezega":         return "Ezega";
+    case "ebd":           return "EthiopiaBusinessDirectory";
+    case "dnb":           return "Dun & Bradstreet";
+    case "moderntenders": return "Modern Tenders";
+    case "ebc":           return "Ethiopian Business Catalog";
+    default:              return "Directory";
   }
 }
 
@@ -936,6 +943,24 @@ function generateCategoryTitle(urlStr, type) {
       }
       return "Dun & Bradstreet Directory";
     }
+
+    if (type === "moderntenders") {
+      const q = parsed.searchParams.get("q");
+      const ind = parsed.searchParams.get("industry");
+      if (ind) return `Modern Tenders - ${decodeURIComponent(ind)}`;
+      if (q) return `Modern Tenders - ${decodeURIComponent(q)}`;
+      if (parsed.pathname.includes("/tenders/")) return "Modern Tenders - Tender";
+      return "Modern Tenders";
+    }
+
+    if (type === "ebc") {
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      const catParts = parts.filter(p => p !== "business-catalog").map(p => {
+        return p.replace(/\.html$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      });
+      if (catParts.length) return `EBC - ${catParts.join(" / ")}`;
+      return "Ethiopian Business Catalog";
+    }
   } catch (_) {}
   return "Category";
 }
@@ -994,6 +1019,22 @@ function parseInputCategories(text) {
         parsed.search = '';
         normalized = parsed.origin + parsed.pathname;
         isCompany = /\/company-profiles\/[^\/]+$/i.test(parsed.pathname);
+      } else if (type === "moderntenders") {
+        parsed.hash = '';
+        parsed.searchParams.delete('page');
+        let normPath = parsed.pathname.replace(/\/+$/, '');
+        if (normPath === '' || normPath === '/home') {
+          normPath = '/tenders';
+        }
+        parsed.pathname = normPath;
+        normalized = parsed.toString();
+        isCompany = /\/tenders\/[a-z0-9]{8,15}-/i.test(parsed.pathname);
+      } else if (type === "ebc") {
+        parsed.hash = '';
+        parsed.searchParams.delete('page');
+        normalized = parsed.origin + parsed.pathname.replace(/\/page\d+\.html$/i, '.html');
+        const isCat = /page\d+\.html|add\.html|rss|\/business-catalog\/[^\/]+\.html$/i.test(parsed.pathname);
+        isCompany = !isCat && /\/business-catalog\/[^\/]+\/[^\/]+\/[^\/]+\.html$/i.test(parsed.pathname);
       }
 
       if (!seen.has(normalized)) {
@@ -1176,6 +1217,48 @@ function extractListings(doc, base, type){
     return out;
   }
 
+  if (type === "moderntenders") {
+    doc.querySelectorAll('a[href*="/tenders/"]').forEach(el => {
+      let href; try{ href = new URL(el.getAttribute("href") || "", base).href; }catch{ return; }
+      href = href.replace(/[?#].*$/, "");
+      if (!/\/tenders\/[a-z0-9]{8,15}-[^/?#]+/i.test(href)) return;
+      if (/login|subscribe|post-a-tender|pricing|alerts|hubs|alert-settings/i.test(href)) return;
+      let it = map.get(href);
+      if (!it) {
+        it = {url: href, name: "", type: "moderntenders"};
+        map.set(href, it);
+        out.push(it);
+      }
+      const card = el.closest(".tender-card, .td-card, tr, li") || el;
+      const text = (card.querySelector(".tender-title, .title, h2, h3, a") || el).textContent.replace(/\s+/g, " ").trim();
+      if (!it.name && text && text.length > 3) it.name = text;
+    });
+    return out;
+  }
+
+  if (type === "ebc") {
+    const container = doc.querySelector("#listings, .listings, .art-postcontent") || doc;
+    container.querySelectorAll('a[href*="/business-catalog/"]').forEach(el => {
+      let href; try{ href = new URL(el.getAttribute("href") || "", base).href; }catch{ return; }
+      href = href.replace(/[?#].*$/, "");
+      if (!/\/business-catalog\/.+\/[^\/]+\.html$/i.test(href)) return;
+      if (/page\d+\.html|add\.html|rss|visit\.html|\/new\.html/i.test(href)) return;
+      if (href === base.replace(/[?#].*$/, "")) return;
+
+      let it = map.get(href);
+      if (!it) {
+        it = {url: href, name: "", type: "ebc"};
+        map.set(href, it);
+        out.push(it);
+      }
+      const text = el.textContent.replace(/\s+/g, " ").trim();
+      if (!it.name && text && text.length > 2 && !/^(add|visit|more|view|next|prev|details)/i.test(text)) {
+        it.name = text;
+      }
+    });
+    return out;
+  }
+
   return out;
 }
 
@@ -1231,6 +1314,33 @@ function findNextPageUrl(doc, currentUrl, type, rawHtml = "") {
       u.searchParams.set("page", curPage + 1);
       return u.toString();
     } catch (_) {}
+  }
+
+  if (type === "moderntenders") {
+    try {
+      const u = new URL(currentUrl);
+      const curPage = parseInt(u.searchParams.get("page") || "1", 10);
+      const hasTenders = doc.querySelectorAll('a[href*="/tenders/"]').length > 0;
+      if (hasTenders) {
+        u.searchParams.set("page", curPage + 1);
+        return u.toString();
+      }
+    } catch (_) {}
+  }
+
+  if (type === "ebc") {
+    const pageMatch = currentUrl.match(/page(\d+)\.html/i);
+    const curNum = pageMatch ? parseInt(pageMatch[1], 10) : 1;
+    const nextNum = curNum + 1;
+    const targetLink = [...doc.querySelectorAll('a[href*="page"]')].find(a => {
+      const h = a.getAttribute("href") || "";
+      return h.includes(`page${nextNum}.html`) || (a.getAttribute("title") || "").toLowerCase() === "next";
+    });
+    if (targetLink) {
+      try {
+        return new URL(targetLink.getAttribute("href"), currentUrl).href;
+      } catch(_) {}
+    }
   }
 
   if (type === "dnb") {
@@ -1341,6 +1451,29 @@ async function crawlList(catInfo, already){
             html = fallbackHtml;
           }
         } catch(_) {}
+      } else if (type === "ebc" && !list.length) {
+        doc.querySelectorAll('a[href*="/business-catalog/"]').forEach(a => {
+          let href; try{ href = new URL(a.getAttribute("href") || "", pageUrl).href; }catch{ return; }
+          href = href.replace(/[?#].*$/, "");
+          if (href === pageUrl || /page\d+\.html|add\.html|rss|visit\.html|\/new\.html/i.test(href)) return;
+          const parentSlug = pageUrl.replace(/^.*\/business-catalog\//i, '').replace(/\.html$/i, '');
+          if (href.includes(`/business-catalog/${parentSlug}/`) && href.endsWith('.html')) {
+            const subTitle = a.textContent.replace(/\s+/g, ' ').trim();
+            if (subTitle && !seen.has(href)) {
+              seen.add(href);
+              subcats.push({ url: href, title: `EBC - ${subTitle}`, type: "ebc" });
+            }
+          }
+        });
+      } else if (type === "moderntenders" && !list.length) {
+        doc.querySelectorAll('a[href*="/tenders?"]').forEach(a => {
+          let href; try{ href = new URL(a.getAttribute("href") || "", pageUrl).href; }catch{ return; }
+          const title = a.textContent.replace(/\s+/g, ' ').trim();
+          if (title && !seen.has(href)) {
+            seen.add(href);
+            subcats.push({ url: href, title: `Modern Tenders - ${title}`, type: "moderntenders" });
+          }
+        });
       }
 
       if (subcats.length) {
@@ -1526,6 +1659,88 @@ function parseDetail(html, url, it){
     if (empMatch) {
       rec["Number of Employees"] = empMatch[1].trim();
     }
+  } else if (type === "moderntenders") {
+    const title = (doc.querySelector(".td-title, h1")?.textContent || "").replace(/\s+/g, " ").trim();
+    const org = (doc.querySelector(".td-org")?.textContent || "").replace(/\s+/g, " ").trim();
+    const loc = (doc.querySelector(".td-location")?.textContent || "").replace(/^[📍\s]+/, '').replace(/\s+/g, " ").trim();
+    const badge = (doc.querySelector(".td-badge")?.textContent || "").replace(/^[●\s]+/, '').replace(/\s+/g, " ").trim();
+    const summary = (doc.querySelector(".td-short-desc, .td-panel p")?.textContent || "").replace(/\s+/g, " ").trim();
+
+    rec["Company"] = org ? `${org} — ${title}` : (title || it.name);
+    rec["Organization"] = org;
+    rec["Title"] = title;
+    if (loc) {
+      rec["Location"] = loc;
+      rec["City"] = loc.split(',')[0].trim();
+    }
+    if (badge) rec["Status"] = badge;
+    if (summary) rec["Description"] = summary;
+
+    doc.querySelectorAll(".td-kv").forEach(kv => {
+      const k = kv.querySelector(".td-kv-label")?.textContent.replace(/[:\s]+$/, "").trim();
+      const v = kv.querySelector(".td-kv-value")?.textContent.replace(/\s+/g, " ").trim();
+      if (k && v) {
+        if (/region/i.test(k) && !rec["Location"]) rec["Location"] = v;
+        else if (/category/i.test(k)) rec["Categories"] = v;
+        else if (/closing|deadline/i.test(k)) rec["Deadline"] = v;
+        else rec[k] = v;
+      }
+    });
+
+    const kw = [...doc.querySelectorAll(".td-keyword-chip")].map(k => k.textContent.trim()).filter(Boolean);
+    if (kw.length) rec["Keywords"] = kw.join(", ");
+  } else if (type === "ebc") {
+    const name = (doc.querySelector("#listing h2, h2.contentheading, h2")?.textContent || "").replace(/\s+/g, " ").trim();
+    rec["Company"] = name || it.name;
+
+    doc.querySelectorAll(".fields .row, tr").forEach(row => {
+      const cap = row.querySelector(".caption, th, td:first-child");
+      const dat = row.querySelector(".data, td:last-child");
+      if (!cap || !dat) return;
+      const rawLabel = cap.textContent.replace(/\s+/g, " ").trim();
+      const rawVal = dat.textContent.replace(/\s+/g, " ").trim();
+      if (!rawLabel || !rawVal) return;
+
+      if (/city|ከተማ/i.test(rawLabel)) {
+        rec["City"] = rawVal;
+        rec["Location"] = rawVal;
+      } else if (/address|አድራሻ/i.test(rawLabel)) {
+        rec["Address"] = rawVal;
+      } else if (/telephone|ስ\.ቁ|phone|tel/i.test(rawLabel)) {
+        rec["Telephone"] = rawVal;
+      } else if (/mobile|ሞባይል/i.test(rawLabel)) {
+        rec["Mobile"] = rawVal;
+      } else if (/fax|ፋክስ/i.test(rawLabel)) {
+        rec["Fax"] = rawVal;
+      } else if (/p\.?o\.?\s*box|ፖስታ/i.test(rawLabel)) {
+        rec["POBox"] = rawVal;
+      } else if (/email|ኢሜል/i.test(rawLabel)) {
+        rec["Email"] = rawVal;
+      } else if (/website|ዌብሳይት/i.test(rawLabel)) {
+        const a = dat.querySelector("a[href]");
+        rec["Website"] = a ? a.href : rawVal;
+      } else {
+        const cleanK = rawLabel.split('/')[0].trim();
+        rec[cleanK] = rawVal;
+      }
+    });
+
+    const visitLink = doc.querySelector('a[href*="/visit.html"]');
+    if (visitLink && !rec["Website"]) {
+      const wText = visitLink.textContent.trim();
+      rec["Website"] = wText.startsWith("http") ? wText : (wText.includes(".") ? "https://" + wText : visitLink.href);
+    }
+
+    const emailA = doc.querySelector('a[href^="mailto:"]');
+    if (emailA && !rec["Email"]) {
+      rec["Email"] = emailA.getAttribute("href").replace(/^mailto:/i, '').split('?')[0].trim();
+    }
+
+    const pathway = doc.querySelector(".pathway, .breadcrumbs");
+    if (pathway) {
+      const crumbs = [...pathway.querySelectorAll("a, span")].map(c => c.textContent.trim()).filter(c => c && !/home/i.test(c));
+      if (crumbs.length) rec["Categories"] = crumbs.join(" > ");
+    }
   }
 
   // Clean company-specific phones (scoped only to detail container, NEVER whole body)
@@ -1690,7 +1905,7 @@ $("#dlx").onclick = async () => {
             phone: r["Telephone"] || r["Telephone 1"] || r["Telephone 2"] || "",
             mobile: r["Mobile"] || r["Mobile 1"] || r["Mobile 2"] || "",
             email: r["Email"] || "",
-            principal: r["Principal"] || r["Key Principal"] || "",
+            principal: r["Principal"] || r["Key Principal"] || r["Organization"] || "",
             location: r["Location"] || r["City"] || "",
             address: r["Address"] || "",
             employees: r["Number of Employees"] || r["Employees"] || "",

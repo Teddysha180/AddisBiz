@@ -14,7 +14,7 @@
 
 ## 🌐 Supported Directories
 
-Addisbiz natively supports 5 leading business directory platforms:
+Addisbiz natively supports 7 leading business directory and procurement platforms:
 
 | Directory | Website | Supported Link Types |
 |---|---|---|
@@ -23,6 +23,8 @@ Addisbiz natively supports 5 leading business directory platforms:
 | **Ezega Business Guide** | [businessguide.ezega.com](https://businessguide.ezega.com/) | Categories, Subcategories & Business Detail Pages |
 | **Ethiopia Business Directory (EBD)** | [ethiopiabusinessdirectory.com](https://ethiopiabusinessdirectory.com/) | Category Directories & Company Pages |
 | **Dun & Bradstreet (D&B)** | [dnb.com](https://www.dnb.com/) | Company Information, Industry Analysis & Profiles |
+| **Modern Tenders** | [moderntenders.com](https://moderntenders.com/) | Home, Industry Categories, Search & Tender Details |
+| **Ethiopian Business Catalog (EBC)** | [ethiopianbusinesscatalog.com](https://www.ethiopianbusinesscatalog.com/) | Parent Catalogs, Subcategories & Company Profiles |
 
 ---
 

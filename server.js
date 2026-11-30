@@ -1,5 +1,5 @@
 // Ethiopian Business Directories Extractor - Server & Proxy
-// Supports: AddisBiz, EthiopiaBusinessDirectory, Ezega, 2merkato
+// Supports: AddisBiz, EthiopiaBusinessDirectory, Ezega, 2merkato, D&B, Modern Tenders, Ethiopian Business Catalog
 // Zero dependencies: runs with native Node.js (v18+)
 const http = require('http');
 const fs = require('fs');
@@ -42,8 +42,16 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({
       status: 'ok',
       server: 'Addisbiz',
-      supported: ['addisbiz.com', 'ethiopiabusinessdirectory.com', 'businessguide.ezega.com', '2merkato.com', 'dnb.com'],
-      version: '2.4.0',
+      supported: [
+        'addisbiz.com',
+        'ethiopiabusinessdirectory.com',
+        'businessguide.ezega.com',
+        '2merkato.com',
+        'dnb.com',
+        'moderntenders.com',
+        'ethiopianbusinesscatalog.com'
+      ],
+      version: '2.5.0',
       environment: process.env.NODE_ENV || 'production',
       uptime_seconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
@@ -90,8 +98,8 @@ const server = http.createServer(async (req, res) => {
 
       let body = await response.text();
 
-      // If direct request for other sites was challenged by Cloudflare or blocked, retry with reader proxy
-      if ((response.status === 403 || response.status === 503 || body.includes('Just a moment...')) && !fetchUrl.includes('r.jina.ai')) {
+      // If direct request was challenged by Cloudflare or blocked, retry with reader proxy
+      if ((response.status === 403 || response.status === 406 || response.status === 503 || body.includes('Just a moment...') || body.includes('406 Not Acceptable')) && !fetchUrl.includes('r.jina.ai')) {
         try {
           const fbResponse = await fetch(`https://r.jina.ai/${targetUrl}`, {
             headers: {
@@ -108,6 +116,18 @@ const server = http.createServer(async (req, res) => {
           }
         } catch (_) {}
       }
+
+      res.writeHead(response.status, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache'
+      });
+      res.end(body);
+    } catch (err) {
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Proxy Error: ' + err.message);
+    }
+    return;
+  }
 
       res.writeHead(response.status, {
         'Content-Type': 'text/html; charset=utf-8',
@@ -154,7 +174,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`\n=================================================`);
   console.log(`  Addisbiz running!`);
-  console.log(`  Supported: AddisBiz, EthiopiaBusinessDirectory, Ezega, 2merkato, D&B`);
+  console.log(`  Supported: AddisBiz, EthiopiaBusinessDirectory, Ezega, 2merkato, D&B, Modern Tenders, EBC`);
   console.log(`  Open in browser: http://localhost:${PORT}`);
   console.log(`  Local proxy:    http://localhost:${PORT}/api/proxy?url=...`);
   console.log(`=================================================\n`);
