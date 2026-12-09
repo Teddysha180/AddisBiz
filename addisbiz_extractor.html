@@ -1105,7 +1105,17 @@ async function getHtml(url){
   }
   throw new Error(Object.entries(errs).map(([k,v]) => k + ": " + v).join(" | "));
 }
-const parse = html => new DOMParser().parseFromString(html, "text/html");
+const parse = html => {
+  if (typeof html === "string" && html.includes("Markdown Content:") && html.includes("URL Source:")) {
+    const converted = html.replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, (_, text, url) => {
+      const safeText = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const safeUrl = url.replace(/"/g, "&quot;");
+      return `<a href="${safeUrl}">${safeText}</a>`;
+    });
+    return new DOMParser().parseFromString(converted, "text/html");
+  }
+  return new DOMParser().parseFromString(html, "text/html");
+};
 
 /* ---------- Listings Extractor ---------- */
 function extractListings(doc, base, type){
