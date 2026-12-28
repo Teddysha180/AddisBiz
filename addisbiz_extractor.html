@@ -738,6 +738,7 @@
     <a href="https://www.ethiopiabusinessdirectory.com/" target="_blank" rel="noopener" class="badge">EBD</a>
     <a href="https://www.dnb.com/" target="_blank" rel="noopener" class="badge">D&B</a>
     <a href="https://www.ethiopianbusinesscatalog.com/" target="_blank" rel="noopener" class="badge">EBC</a>
+    <a href="https://www.aksion.et/business-directory" target="_blank" rel="noopener" class="badge">Aksion</a>
   </div>
 
   <div class="bar glass" id="bar">
@@ -875,6 +876,7 @@ function identifyDirectory(urlStr) {
     if (host.includes("dnb.com")) return "dnb";
     if (host.includes("moderntenders.com")) return "moderntenders";
     if (host.includes("ethiopianbusinesscatalog.com")) return "ebc";
+    if (host.includes("aksion.et")) return "aksion";
   } catch (_) {}
   return null;
 }
@@ -888,6 +890,7 @@ function getDirectoryDisplayName(type) {
     case "dnb":           return "Dun & Bradstreet";
     case "moderntenders": return "Modern Tenders";
     case "ebc":           return "Ethiopian Business Catalog";
+    case "aksion":        return "Aksion";
     default:              return "Directory";
   }
 }
@@ -896,7 +899,22 @@ function getDirectoryDisplayName(type) {
 function generateCategoryTitle(urlStr, type) {
   try {
     const parsed = new URL(urlStr);
-    if (type === "addisbiz") {
+    if (type === "aksion") {
+    try {
+      const u = new URL(currentUrl);
+      const curPage = parseInt(u.searchParams.get("page") || "1", 10);
+      const nextLink = [...doc.querySelectorAll('a[href*="page="]')].find(a => {
+        try {
+          const lu = new URL(a.getAttribute("href") || "", currentUrl);
+          return parseInt(lu.searchParams.get("page") || "0", 10) === curPage + 1;
+        } catch { return false; }
+      });
+      if (nextLink) return new URL(nextLink.getAttribute("href"), currentUrl).href;
+    } catch (_) {}
+    return null;
+  }
+
+  if (type === "addisbiz") {
       const pathParts = parsed.pathname.split('/').filter(Boolean);
       if (pathParts.length >= 2) {
         const sub = pathParts.slice(1).map(p => {
@@ -918,7 +936,21 @@ function generateCategoryTitle(urlStr, type) {
       return "2merkato Directory";
     }
 
-    if (type === "ezega") {
+    if (type === "aksion") {
+    doc.querySelectorAll('a[href*="/business-directory/"]').forEach(el => {
+      let href; try { href = new URL(el.getAttribute("href") || "", base).href; } catch { return; }
+      href = href.replace(/[?#].*$/, "");
+      if (!/\/business-directory\/[^/]+$/i.test(href) || /\/business-directory\/add$/i.test(href)) return;
+      let it = map.get(href);
+      if (!it) { it = { url: href, name: "", type: "aksion" }; map.set(href, it); out.push(it); }
+      const heading = el.querySelector("h2, h3, h4");
+      const text = (heading ? heading.textContent : el.textContent).replace(/\s+/g, " ").trim();
+      if (!it.name && text && text.length > 1) it.name = text;
+    });
+    return out;
+  }
+
+  if (type === "ezega") {
       if (parsed.searchParams.has("category")) {
         return `Ezega - ${parsed.searchParams.get("category")}`;
       }
@@ -1006,7 +1038,22 @@ function parseInputCategories(text) {
       let isCompany = false;
       let normalized = u;
 
-      if (type === "addisbiz") {
+      if (type === "aksion") {
+    try {
+      const u = new URL(currentUrl);
+      const curPage = parseInt(u.searchParams.get("page") || "1", 10);
+      const nextLink = [...doc.querySelectorAll('a[href*="page="]')].find(a => {
+        try {
+          const lu = new URL(a.getAttribute("href") || "", currentUrl);
+          return parseInt(lu.searchParams.get("page") || "0", 10) === curPage + 1;
+        } catch { return false; }
+      });
+      if (nextLink) return new URL(nextLink.getAttribute("href"), currentUrl).href;
+    } catch (_) {}
+    return null;
+  }
+
+  if (type === "addisbiz") {
         parsed.searchParams.delete('page');
         parsed.hash = '';
         const cleanPath = parsed.origin + parsed.pathname.replace(/\/+$/, '');
@@ -1017,7 +1064,18 @@ function parseInputCategories(text) {
         parsed.hash = '';
         normalized = parsed.origin + parsed.pathname.replace(/\/page:\d+/i, '').replace(/\/+$/, '/');
         isCompany = /\/directory\/(\d+-[^\/?#]+)\/?$/i.test(parsed.pathname);
-      } else if (type === "ezega") {
+      } else if (type === "aksion") {
+    rec["Company"] = (doc.querySelector("h1")?.textContent || it.name || "").replace(/\s+/g, " ").trim();
+    const telEl = doc.querySelector('a[href^="tel:"]');
+    if (telEl) rec["Telephone"] = telEl.getAttribute("href").replace(/^tel:/i, "").trim();
+    const mailEl = doc.querySelector('a[href^="mailto:"]');
+    if (mailEl) rec["Email"] = mailEl.getAttribute("href").replace(/^mailto:/i, "").trim();
+    const webEl = [...doc.querySelectorAll('a[href^="http"]')].find(a => {
+      const h = a.getAttribute("href") || "";
+      return !/aksion\.et|facebook\.com|linkedin\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com|telegram\.me|t\.me/i.test(h);
+    });
+    if (webEl) rec["Website"] = webEl.getAttribute("href").trim();
+  } else if (type === "ezega") {
         parsed.hash = '';
         parsed.searchParams.delete('page');
         normalized = parsed.toString();
@@ -1121,6 +1179,21 @@ const parse = html => {
 function extractListings(doc, base, type){
   const out = [], map = new Map();
 
+  if (type === "aksion") {
+    try {
+      const u = new URL(currentUrl);
+      const curPage = parseInt(u.searchParams.get("page") || "1", 10);
+      const nextLink = [...doc.querySelectorAll('a[href*="page="]')].find(a => {
+        try {
+          const lu = new URL(a.getAttribute("href") || "", currentUrl);
+          return parseInt(lu.searchParams.get("page") || "0", 10) === curPage + 1;
+        } catch { return false; }
+      });
+      if (nextLink) return new URL(nextLink.getAttribute("href"), currentUrl).href;
+    } catch (_) {}
+    return null;
+  }
+
   if (type === "addisbiz") {
     const cutoff = [...doc.querySelectorAll("h1,h2,h3,h4,h5,h6")]
       .find(e => /^featured businesses$/i.test(e.textContent.replace(/\s+/g," ").trim()));
@@ -1153,6 +1226,20 @@ function extractListings(doc, base, type){
       if (!it.name && text && text.length > 2 && !/details|view|more|show all digits/i.test(text)) {
         it.name = text;
       }
+    });
+    return out;
+  }
+
+  if (type === "aksion") {
+    doc.querySelectorAll('a[href*="/business-directory/"]').forEach(el => {
+      let href; try { href = new URL(el.getAttribute("href") || "", base).href; } catch { return; }
+      href = href.replace(/[?#].*$/, "");
+      if (!/\/business-directory\/[^/]+$/i.test(href) || /\/business-directory\/add$/i.test(href)) return;
+      let it = map.get(href);
+      if (!it) { it = { url: href, name: "", type: "aksion" }; map.set(href, it); out.push(it); }
+      const heading = el.querySelector("h2, h3, h4");
+      const text = (heading ? heading.textContent : el.textContent).replace(/\s+/g, " ").trim();
+      if (!it.name && text && text.length > 1) it.name = text;
     });
     return out;
   }
@@ -1357,6 +1444,21 @@ function findNextPageUrl(doc, currentUrl, type, rawHtml = "") {
     }
   }
 
+  if (type === "aksion") {
+    try {
+      const u = new URL(currentUrl);
+      const curPage = parseInt(u.searchParams.get("page") || "1", 10);
+      const nextLink = [...doc.querySelectorAll('a[href*="page="]')].find(a => {
+        try {
+          const lu = new URL(a.getAttribute("href") || "", currentUrl);
+          return parseInt(lu.searchParams.get("page") || "0", 10) === curPage + 1;
+        } catch { return false; }
+      });
+      if (nextLink) return new URL(nextLink.getAttribute("href"), currentUrl).href;
+    } catch (_) {}
+    return null;
+  }
+
   if (type === "addisbiz") {
     try {
       const u = new URL(currentUrl);
@@ -1364,6 +1466,20 @@ function findNextPageUrl(doc, currentUrl, type, rawHtml = "") {
       u.searchParams.set("page", curPage + 1);
       return u.toString();
     } catch (_) {}
+  }
+
+  if (type === "aksion") {
+    doc.querySelectorAll('a[href*="/business-directory/"]').forEach(el => {
+      let href; try { href = new URL(el.getAttribute("href") || "", base).href; } catch { return; }
+      href = href.replace(/[?#].*$/, "");
+      if (!/\/business-directory\/[^/]+$/i.test(href) || /\/business-directory\/add$/i.test(href)) return;
+      let it = map.get(href);
+      if (!it) { it = { url: href, name: "", type: "aksion" }; map.set(href, it); out.push(it); }
+      const heading = el.querySelector("h2, h3, h4");
+      const text = (heading ? heading.textContent : el.textContent).replace(/\s+/g, " ").trim();
+      if (!it.name && text && text.length > 1) it.name = text;
+    });
+    return out;
   }
 
   if (type === "ezega") {
@@ -1610,6 +1726,21 @@ function parseDetail(html, url, it){
     '251115519032', '251116610339'
   ];
 
+  if (type === "aksion") {
+    try {
+      const u = new URL(currentUrl);
+      const curPage = parseInt(u.searchParams.get("page") || "1", 10);
+      const nextLink = [...doc.querySelectorAll('a[href*="page="]')].find(a => {
+        try {
+          const lu = new URL(a.getAttribute("href") || "", currentUrl);
+          return parseInt(lu.searchParams.get("page") || "0", 10) === curPage + 1;
+        } catch { return false; }
+      });
+      if (nextLink) return new URL(nextLink.getAttribute("href"), currentUrl).href;
+    } catch (_) {}
+    return null;
+  }
+
   if (type === "addisbiz") {
     rec["Company"] = (doc.querySelector("h1")?.textContent || "").replace(/\s+/g," ").trim();
     doc.querySelectorAll("table tr").forEach(tr => {
@@ -1651,6 +1782,17 @@ function parseDetail(html, url, it){
     if (webLink && webLink.getAttribute("href")) {
       rec["Website"] = webLink.getAttribute("href").trim();
     }
+  } else if (type === "aksion") {
+    rec["Company"] = (doc.querySelector("h1")?.textContent || it.name || "").replace(/\s+/g, " ").trim();
+    const telEl = doc.querySelector('a[href^="tel:"]');
+    if (telEl) rec["Telephone"] = telEl.getAttribute("href").replace(/^tel:/i, "").trim();
+    const mailEl = doc.querySelector('a[href^="mailto:"]');
+    if (mailEl) rec["Email"] = mailEl.getAttribute("href").replace(/^mailto:/i, "").trim();
+    const webEl = [...doc.querySelectorAll('a[href^="http"]')].find(a => {
+      const h = a.getAttribute("href") || "";
+      return !/aksion\.et|facebook\.com|linkedin\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com|telegram\.me|t\.me/i.test(h);
+    });
+    if (webEl) rec["Website"] = webEl.getAttribute("href").trim();
   } else if (type === "ezega") {
     const titleFromMd = html.match(/^Title:\s*([^\n\r]+)/m)?.[1] || "";
     const rawTitle = (doc.querySelector("title")?.textContent || titleFromMd || it.name || "").replace(/\s+/g, " ").trim();
