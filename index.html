@@ -1652,7 +1652,8 @@ function parseDetail(html, url, it){
       rec["Website"] = webLink.getAttribute("href").trim();
     }
   } else if (type === "ezega") {
-    const rawTitle = (doc.querySelector("title")?.textContent || it.name || "").replace(/\s+/g, " ").trim();
+    const titleFromMd = html.match(/^Title:\s*([^\n\r]+)/m)?.[1] || "";
+    const rawTitle = (doc.querySelector("title")?.textContent || titleFromMd || it.name || "").replace(/\s+/g, " ").trim();
     rec["Company"] = rawTitle.split("-")[0].trim();
 
     const phMatch = html.match(/<i class=['"]fa fa-phone['"]><\/i>\s*([^<]+)/i);
@@ -1661,8 +1662,26 @@ function parseDetail(html, url, it){
     const locMatch = html.match(/<i class=['"]fa fa-map-marker['"]><\/i>\s*([^<]+)/i);
     if (locMatch) rec["Location"] = locMatch[1].trim();
 
-    const faxMatch = html.match(/<b>Fax:<\/b>\s*([^<]+)/i);
+    const faxMatch = html.match(/<b>Fax:<\/b>\s*([^<]+)/i) || html.match(/\*\*Fax:\*\*\s*([^\n\r]+)/i);
     if (faxMatch) rec["Fax"] = faxMatch[1].trim();
+
+    if (html.includes("Markdown Content:") && (!rec["Telephone"] || !rec["Location"])) {
+      const mdBody = html.split("Markdown Content:")[1]?.split("## Similar Businesses")[0] || html;
+      const lines = mdBody.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        if (line.startsWith("!") || line.startsWith("[") || line.startsWith("*") || line.startsWith("#")) continue;
+        const phoneRe = /((?:\+?251|0)[1-9]\d{1,2}[-\s]?\d{6,7}(?:\s*\/\s*(?:\+?251|0)[1-9]\d{1,2}[-\s]?\d{6,7})*)/;
+        const m = line.match(phoneRe);
+        if (m) {
+          if (!rec["Telephone"]) rec["Telephone"] = m[1].trim();
+          const beforePhone = line.slice(0, m.index).trim();
+          if (!rec["Location"] && beforePhone && beforePhone.length > 2 && beforePhone.length < 120) {
+            rec["Location"] = beforePhone.replace(/[,:\s]+$/, "").trim();
+          }
+          break;
+        }
+      }
+    }
 
     if (it.prefilledEmail) rec["Email"] = it.prefilledEmail;
   } else if (type === "ebd") {
