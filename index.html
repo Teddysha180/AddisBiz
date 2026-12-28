@@ -442,7 +442,7 @@ function generateCategoryTitle(urlStr, type) {
 function parseInputCategories(text) {
   const urls = [];
   const seen = new Set();
-  const rawMatches = text.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+  const rawMatches = text.match(/https?:\/\/[^\s"'<>)\]]+/gi) || [];
 
   for (let u of rawMatches) {
     if (u.includes('ampproject.org')) {
