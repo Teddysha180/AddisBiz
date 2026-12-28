@@ -271,6 +271,12 @@ document.querySelectorAll(".badge").forEach((b, i) => b.style.setProperty("--i",
     uiEl.classList.remove("show");
     canvas.style.opacity = "0";
     setTimeout(() => { canvas.style.display = "none"; }, 1200);
+    if (audioCtx && masterGain) {
+      const t = audioCtx.currentTime;
+      masterGain.gain.cancelScheduledValues(t);
+      masterGain.gain.setTargetAtTime(0.0001, t, 0.25);
+      setTimeout(() => { try { audioCtx.close(); } catch(_) {} audioCtx = null; }, 900);
+    }
   };
 
   if (typeof THREE === "undefined" || typeof gsap === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
