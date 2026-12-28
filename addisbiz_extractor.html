@@ -225,6 +225,9 @@ tbody td:first-child{transition:box-shadow .25s,background .2s}tbody tr:hover td
 
 <script>
 const $ = s => document.querySelector(s);
+const h1El = $("h1");
+if (h1El) h1El.innerHTML = [...h1El.textContent].map((c, i) => `<span style="--i:${i}">${c === " " ? "&nbsp;" : c}</span>`).join("");
+document.querySelectorAll(".badge").forEach((b, i) => b.style.setProperty("--i", i));
 const PROXIES = {
   local:    {url: u => "/api/proxy?url=" + encodeURIComponent(u)},
   codetabs: {url: u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u)},
