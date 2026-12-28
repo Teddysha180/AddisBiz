@@ -175,10 +175,6 @@ main{transition:padding .7s var(--ease),opacity 1.1s var(--ease),transform 1.1s 
   <div id="void-title" aria-hidden="true">Addisbiz</div>
   <div id="void-sub">Ethiopian Business Intelligence</div>
 </div>
-<div id="void-ui" class="show">
-  <button type="button" id="void-sound">Sound Off</button>
-  <button type="button" id="void-skip">Enter →</button>
-</div>
 
 <div class="bg"><i></i><i></i></div>
 
@@ -261,14 +257,10 @@ document.querySelectorAll(".badge").forEach((b, i) => b.style.setProperty("--i",
   const overlay = document.getElementById("void-overlay");
   const titleEl = document.getElementById("void-title");
   const subEl = document.getElementById("void-sub");
-  const uiEl = document.getElementById("void-ui");
-  const skipBtn = document.getElementById("void-skip");
-  const soundBtn = document.getElementById("void-sound");
 
   const finishIntro = () => {
     document.body.classList.remove("intro-active");
     overlay.classList.add("done");
-    uiEl.classList.remove("show");
     canvas.style.opacity = "0";
     setTimeout(() => { canvas.style.display = "none"; }, 1200);
     if (audioCtx && masterGain) {
@@ -288,74 +280,72 @@ document.querySelectorAll(".badge").forEach((b, i) => b.style.setProperty("--i",
   titleEl.innerHTML = [...titleEl.textContent].map(c => `<span>${c === " " ? "&nbsp;" : c}</span>`).join("");
   const letters = titleEl.querySelectorAll("span");
 
-  // Synthesized Cinematic Web Audio (Sub-bass swell + Stereo Pad + Crystalline Shimmer)
-  let audioCtx = null, masterGain = null, soundOn = false;
-  function toggleSound(forceOn) {
-    soundOn = forceOn !== undefined ? forceOn : !soundOn;
-    soundBtn.textContent = soundOn ? "Sound On" : "Sound Off";
-    if (soundOn && !audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC();
-      const now = audioCtx.currentTime;
-      masterGain = audioCtx.createGain();
-      masterGain.gain.setValueAtTime(0.0001, now);
-      masterGain.gain.exponentialRampToValueAtTime(0.24, now + 1.0);
-      masterGain.connect(audioCtx.destination);
-
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.Q.value = 1.8;
-      filter.frequency.setValueAtTime(90, now);
-      filter.frequency.exponentialRampToValueAtTime(580, now + 2.2);
-      filter.frequency.exponentialRampToValueAtTime(180, now + 4.8);
-      filter.connect(masterGain);
-
-      // Warm sub-bass + stereo detuned fifth/ninth pad
-      const voices = [
-        { f: 43.65, type: "sine", gain: 0.55, pan: 0 },
-        { f: 87.31, type: "triangle", gain: 0.22, pan: 0 },
-        { f: 130.81, type: "sine", gain: 0.16, pan: -0.45 },
-        { f: 196.00, type: "sine", gain: 0.14, pan: 0.45 },
-        { f: 261.63, type: "triangle", gain: 0.09, pan: -0.25 },
-        { f: 329.63, type: "sine", gain: 0.07, pan: 0.25 }
-      ];
-      voices.forEach(v => {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = v.type;
-        osc.frequency.setValueAtTime(v.f, now);
-        g.gain.value = v.gain;
-        if (audioCtx.createStereoPanner) {
-          const p = audioCtx.createStereoPanner();
-          p.pan.value = v.pan;
-          osc.connect(g); g.connect(p); p.connect(filter);
-        } else {
-          osc.connect(g); g.connect(filter);
-        }
-        osc.start(now);
-      });
-
-      // Crystalline harmonic shimmer tail
-      [523.25, 783.99].forEach((freq, i) => {
-        const bell = audioCtx.createOscillator();
-        const bg = audioCtx.createGain();
-        bell.type = "sine";
-        bell.frequency.setValueAtTime(freq, now + 0.15 + i * 0.12);
-        bg.gain.setValueAtTime(0.0001, now + 0.15 + i * 0.12);
-        bg.gain.exponentialRampToValueAtTime(0.07, now + 0.35 + i * 0.12);
-        bg.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
-        bell.connect(bg);
-        bg.connect(masterGain);
-        bell.start(now + 0.15 + i * 0.12);
-        bell.stop(now + 3.6);
-      });
-    } else if (audioCtx && masterGain) {
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      masterGain.gain.setTargetAtTime(soundOn ? 0.22 : 0.0001, audioCtx.currentTime, 0.25);
+  // Synthesized Cinematic Web Audio (Auto-plays during opening only)
+  let audioCtx = null, masterGain = null;
+  function startSound() {
+    if (audioCtx) {
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return;
     }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    const now = audioCtx.currentTime;
+    masterGain = audioCtx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.exponentialRampToValueAtTime(0.24, now + 1.0);
+    masterGain.connect(audioCtx.destination);
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.value = 1.8;
+    filter.frequency.setValueAtTime(90, now);
+    filter.frequency.exponentialRampToValueAtTime(580, now + 2.2);
+    filter.frequency.exponentialRampToValueAtTime(180, now + 4.8);
+    filter.connect(masterGain);
+
+    const voices = [
+      { f: 43.65, type: "sine", gain: 0.55, pan: 0 },
+      { f: 87.31, type: "triangle", gain: 0.22, pan: 0 },
+      { f: 130.81, type: "sine", gain: 0.16, pan: -0.45 },
+      { f: 196.00, type: "sine", gain: 0.14, pan: 0.45 },
+      { f: 261.63, type: "triangle", gain: 0.09, pan: -0.25 },
+      { f: 329.63, type: "sine", gain: 0.07, pan: 0.25 }
+    ];
+    voices.forEach(v => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = v.type;
+      osc.frequency.setValueAtTime(v.f, now);
+      g.gain.value = v.gain;
+      if (audioCtx.createStereoPanner) {
+        const p = audioCtx.createStereoPanner();
+        p.pan.value = v.pan;
+        osc.connect(g); g.connect(p); p.connect(filter);
+      } else {
+        osc.connect(g); g.connect(filter);
+      }
+      osc.start(now);
+    });
+
+    [523.25, 783.99].forEach((freq, i) => {
+      const bell = audioCtx.createOscillator();
+      const bg = audioCtx.createGain();
+      bell.type = "sine";
+      bell.frequency.setValueAtTime(freq, now + 0.15 + i * 0.12);
+      bg.gain.setValueAtTime(0.0001, now + 0.15 + i * 0.12);
+      bg.gain.exponentialRampToValueAtTime(0.07, now + 0.35 + i * 0.12);
+      bg.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+      bell.connect(bg);
+      bg.connect(masterGain);
+      bell.start(now + 0.15 + i * 0.12);
+      bell.stop(now + 3.6);
+    });
   }
-  soundBtn.onclick = e => { e.stopPropagation(); toggleSound(); };
+  startSound();
+  ["pointerdown", "keydown"].forEach(ev => window.addEventListener(ev, () => {
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  }, { once: true }));
 
   // Three.js Scene: Full-Screen Fluid Light GLSL Shader (zero boxes, pure silk light)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -478,15 +468,6 @@ document.querySelectorAll(".badge").forEach((b, i) => b.style.setProperty("--i",
       document.body.classList.remove("intro-active");
     }, 3.95);
 
-  // Skip / Enter immediately
-  skipBtn.onclick = () => {
-    tl.progress(1);
-    introDone = true;
-    finishIntro();
-  };
-  overlay.onclick = () => {
-    if (!soundOn) toggleSound(true);
-  };
 })();
 const PROXIES = {
   local:    {url: u => "/api/proxy?url=" + encodeURIComponent(u)},
