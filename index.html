@@ -261,11 +261,12 @@ function setOrb({pct = null, big = "", small = "", scanning = false}){
   indet = scanning;
   if (pct !== null) target = pct; else if (scanning) target = 26;
   $("#big").innerHTML = big;
+  $("#sub").style.display = "";
   $("#sub").textContent = small || "\u00a0";
 }
 function showCheck(){
   $("#big").innerHTML = '<svg class="check" viewBox="0 0 64 64"><path d="M16 34l11 11 22-24"/></svg>';
-  $("#sub").textContent = "\u00a0";
+  $("#sub").style.display = "none";
 }
 
 /* controls */
