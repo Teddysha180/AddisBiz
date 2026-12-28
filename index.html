@@ -1221,7 +1221,7 @@ function parseDetail(html, url, it){
       for (const line of lines) {
         if (line.startsWith("!") || line.startsWith("[") || line.startsWith("*") || line.startsWith("#")) continue;
         if (/ezega\.com|banner Ads|0912-706091|0912706091/i.test(line)) continue;
-        const phoneRe = /((?:\+?251|0)[1-9]\d{1,2}[-\s]?\d{6,7}(?:\s*\/\s*(?:\+?251|0)[1-9]\d{1,2}[-\s]?\d{6,7})*)/;
+        const phoneRe = /((?:\+?251|0)\s*[1-9](?:[\s-]?\d){7,10}(?:\s*\/\s*(?:\+?251|0)\s*[1-9](?:[\s-]?\d){7,10})*)/;
         const m = line.match(phoneRe);
         if (m) {
           if (!rec["Telephone"]) rec["Telephone"] = m[1].trim();
