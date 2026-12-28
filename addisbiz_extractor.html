@@ -468,21 +468,11 @@ function parseInputCategories(text) {
       let normalized = u;
 
       if (type === "aksion") {
-    try {
-      const u = new URL(currentUrl);
-      const curPage = parseInt(u.searchParams.get("page") || "1", 10);
-      const nextLink = [...doc.querySelectorAll('a[href*="page="]')].find(a => {
-        try {
-          const lu = new URL(a.getAttribute("href") || "", currentUrl);
-          return parseInt(lu.searchParams.get("page") || "0", 10) === curPage + 1;
-        } catch { return false; }
-      });
-      if (nextLink) return new URL(nextLink.getAttribute("href"), currentUrl).href;
-    } catch (_) {}
-    return null;
-  }
-
-  if (type === "addisbiz") {
+        parsed.hash = '';
+        parsed.searchParams.delete('page');
+        normalized = parsed.toString();
+        isCompany = /\/business-directory\/[^\/?#]+$/i.test(parsed.pathname) && !/\/business-directory\/add$/i.test(parsed.pathname);
+      } else if (type === "addisbiz") {
         parsed.searchParams.delete('page');
         parsed.hash = '';
         const cleanPath = parsed.origin + parsed.pathname.replace(/\/+$/, '');
@@ -493,18 +483,7 @@ function parseInputCategories(text) {
         parsed.hash = '';
         normalized = parsed.origin + parsed.pathname.replace(/\/page:\d+/i, '').replace(/\/+$/, '/');
         isCompany = /\/directory\/(\d+-[^\/?#]+)\/?$/i.test(parsed.pathname);
-      } else if (type === "aksion") {
-    rec["Company"] = (doc.querySelector("h1")?.textContent || it.name || "").replace(/\s+/g, " ").trim();
-    const telEl = doc.querySelector('a[href^="tel:"]');
-    if (telEl) rec["Telephone"] = telEl.getAttribute("href").replace(/^tel:/i, "").trim();
-    const mailEl = doc.querySelector('a[href^="mailto:"]');
-    if (mailEl) rec["Email"] = mailEl.getAttribute("href").replace(/^mailto:/i, "").trim();
-    const webEl = [...doc.querySelectorAll('a[href^="http"]')].find(a => {
-      const h = a.getAttribute("href") || "";
-      return !/aksion\.et|facebook\.com|linkedin\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com|telegram\.me|t\.me/i.test(h);
-    });
-    if (webEl) rec["Website"] = webEl.getAttribute("href").trim();
-  } else if (type === "ezega") {
+      } else if (type === "ezega") {
         parsed.hash = '';
         parsed.searchParams.delete('page');
         normalized = parsed.toString();
