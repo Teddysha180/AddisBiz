@@ -329,21 +329,11 @@ function generateCategoryTitle(urlStr, type) {
   try {
     const parsed = new URL(urlStr);
     if (type === "aksion") {
-    try {
-      const u = new URL(currentUrl);
-      const curPage = parseInt(u.searchParams.get("page") || "1", 10);
-      const nextLink = [...doc.querySelectorAll('a[href*="page="]')].find(a => {
-        try {
-          const lu = new URL(a.getAttribute("href") || "", currentUrl);
-          return parseInt(lu.searchParams.get("page") || "0", 10) === curPage + 1;
-        } catch { return false; }
-      });
-      if (nextLink) return new URL(nextLink.getAttribute("href"), currentUrl).href;
-    } catch (_) {}
-    return null;
-  }
+      const slug = parsed.pathname.split('/').filter(Boolean).pop() || parsed.searchParams.get("category") || "Directory";
+      return "Aksion - " + slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    }
 
-  if (type === "addisbiz") {
+    if (type === "addisbiz") {
       const pathParts = parsed.pathname.split('/').filter(Boolean);
       if (pathParts.length >= 2) {
         const sub = pathParts.slice(1).map(p => {
