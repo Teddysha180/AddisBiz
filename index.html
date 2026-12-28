@@ -318,93 +318,68 @@ document.querySelectorAll(".badge").forEach((b, i) => b.style.setProperty("--i",
   }
   soundBtn.onclick = e => { e.stopPropagation(); toggleSound(); };
 
-  // Three.js Scene + Custom GLSL Shader
+  // Three.js Scene: High-Contrast Architectural Obsidian Corridor (no neon/wireframe clichés)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x020305);
-  scene.fog = new THREE.FogExp2(0x020305, 0.045);
+  scene.background = new THREE.Color(0x030304);
+  scene.fog = new THREE.FogExp2(0x030304, 0.055);
 
-  const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 120);
-  camera.position.set(0, 0, 26);
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 22);
 
-  const uniforms = {
-    uTime: { value: 0 },
-    uPulse: { value: 0.0 },
-    uMouse: { value: new THREE.Vector2(0, 0) }
-  };
+  // Studio-grade physical lighting: single crisp key light + subtle cool rim
+  const keyLight = new THREE.PointLight(0xfff4e6, 0, 45, 1.8);
+  keyLight.position.set(0, 0, 8);
+  scene.add(keyLight);
 
-  // Custom Iridescent Fresnel Shader for the central 3D monolith
-  const monolithMat = new THREE.ShaderMaterial({
-    uniforms,
-    wireframe: false,
-    transparent: true,
-    vertexShader: `
-      varying vec3 vNormal;
-      varying vec3 vViewPos;
-      uniform float uTime;
-      uniform float uPulse;
-      void main() {
-        vec3 pos = position + normal * sin(position.x * 2.5 + uTime * 1.4) * 0.12 * uPulse;
-        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-        vNormal = normalize(normalMatrix * normal);
-        vViewPos = -mvPosition.xyz;
-        gl_Position = projectionMatrix * mvPosition;
-      }
-    `,
-    fragmentShader: `
-      varying vec3 vNormal;
-      varying vec3 vViewPos;
-      uniform float uTime;
-      uniform float uPulse;
-      uniform vec2 uMouse;
-      void main() {
-        vec3 viewDir = normalize(vViewPos);
-        vec3 lightDir = normalize(vec3(uMouse.x * 2.0 + 0.4, uMouse.y * 2.0 + 0.6, 1.0));
-        float fresnel = pow(1.0 - max(dot(viewDir, vNormal), 0.0), 3.0);
-        float diff = max(dot(vNormal, lightDir), 0.0);
-        vec3 base = vec3(0.05, 0.07, 0.14);
-        vec3 glow = mix(vec3(0.48, 0.61, 1.0), vec3(0.31, 0.82, 0.63), 0.5 + 0.5 * sin(uTime + vNormal.y * 2.0));
-        vec3 col = base * (0.3 + diff) + glow * fresnel * (0.6 + 1.4 * uPulse);
-        gl_FragColor = vec4(col, clamp(uPulse * 0.95, 0.0, 0.95));
-      }
-    `
-  });
+  const rimLight = new THREE.DirectionalLight(0xc8d6ff, 0);
+  rimLight.position.set(-4, 6, 4);
+  scene.add(rimLight);
 
   const group = new THREE.Group();
   scene.add(group);
 
-  // 1. Central Void Point Light Core
-  const coreGeo = new THREE.SphereGeometry(0.18, 32, 32);
-  const coreMat = new THREE.MeshBasicMaterial({ color: 0xa8beff, transparent: true, opacity: 1 });
-  const core = new THREE.Mesh(coreGeo, coreMat);
-  group.add(core);
+  // 1. Razor-thin Void Light Slit
+  const slitGeo = new THREE.PlaneGeometry(6.5, 0.016);
+  const slitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+  const slit = new THREE.Mesh(slitGeo, slitMat);
+  slit.scale.set(0.01, 1, 1);
+  scene.add(slit);
 
-  // 2. Intricate 3D TorusKnot Structure
-  const knotGeo = new THREE.TorusKnotGeometry(2.6, 0.52, 200, 32, 2, 3);
-  const knot = new THREE.Mesh(knotGeo, monolithMat);
-  knot.scale.setScalar(0.01);
-  group.add(knot);
-
-  // 3. Architectural Wireframe Cage + Orbital Rings
-  const cageGeo = new THREE.IcosahedronGeometry(4.8, 1);
-  const cageMat = new THREE.MeshBasicMaterial({ color: 0x7b9bff, wireframe: true, transparent: true, opacity: 0.0 });
-  const cage = new THREE.Mesh(cageGeo, cageMat);
-  group.add(cage);
-
-  const rings = [];
-  for (let i = 0; i < 3; i++) {
-    const rGeo = new THREE.TorusGeometry(6.2 + i * 1.8, 0.018, 16, 120);
-    const rMat = new THREE.MeshBasicMaterial({ color: i === 1 ? 0x4fd1a1 : 0x7b9bff, transparent: true, opacity: 0.0 });
-    const ring = new THREE.Mesh(rGeo, rMat);
-    ring.rotation.set(i * 0.8, i * 1.1, 0);
-    group.add(ring);
-    rings.push(ring);
+  // 2. Precision-machined Obsidian & Brushed-Titanium Architectural Fins
+  const finMat = new THREE.MeshStandardMaterial({
+    color: 0x0b0c0f,
+    metalness: 0.92,
+    roughness: 0.22
+  });
+  const finGeo = new THREE.BoxGeometry(0.14, 14, 3.2);
+  const fins = [];
+  const count = 28;
+  for (let i = 0; i < count; i++) {
+    const fin = new THREE.Mesh(finGeo, finMat);
+    const side = i % 2 === 0 ? -1 : 1;
+    const depthIndex = Math.floor(i / 2);
+    fin.position.set(side * (2.4 + depthIndex * 0.42), 0, 14 - depthIndex * 2.1);
+    fin.rotation.y = side * 0.18;
+    fin.scale.y = 0.001;
+    group.add(fin);
+    fins.push(fin);
   }
 
-  // Mouse interaction with physical damping
+  // Subtle floor reflection plane
+  const floorGeo = new THREE.PlaneGeometry(60, 80);
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x050507, metalness: 0.85, roughness: 0.18 });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -4.2;
+  scene.add(floor);
+
+  // Mouse interaction: sweeps the key light and subtle camera parallax
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
   window.addEventListener("pointermove", e => {
     mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
@@ -417,31 +392,29 @@ document.querySelectorAll(".badge").forEach((b, i) => b.style.setProperty("--i",
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // Render loop
   let introDone = false;
   const clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
-    uniforms.uTime.value = t;
-    mouse.x += (mouse.tx - mouse.x) * 0.05;
-    mouse.y += (mouse.ty - mouse.y) * 0.05;
-    uniforms.uMouse.value.set(mouse.x, mouse.y);
+    mouse.x += (mouse.tx - mouse.x) * 0.045;
+    mouse.y += (mouse.ty - mouse.y) * 0.045;
 
-    group.rotation.y = t * 0.16 + mouse.x * 0.45;
-    group.rotation.x = Math.sin(t * 0.2) * 0.15 + mouse.y * 0.35;
-    cage.rotation.y = -t * 0.12;
-    rings.forEach((r, i) => { r.rotation.z += 0.002 * (i + 1); });
+    keyLight.position.x = mouse.x * 5.5;
+    keyLight.position.y = mouse.y * 3.0 + 1.0;
 
     if (!introDone) {
-      camera.position.x += (mouse.x * 1.2 - camera.position.x) * 0.04;
-      camera.position.y += (mouse.y * 0.8 - camera.position.y) * 0.04;
+      camera.position.x += (mouse.x * 0.85 - camera.position.x) * 0.04;
+      camera.position.y += (mouse.y * 0.45 - camera.position.y) * 0.04;
+      camera.lookAt(0, 0, -4);
+    } else {
+      group.rotation.y = Math.sin(t * 0.08) * 0.04 + mouse.x * 0.06;
     }
     renderer.render(scene, camera);
   }
   animate();
 
-  // GSAP Master Timeline: Void -> Awakening -> Reveal -> Transformation
+  // GSAP Master Timeline: Void Slit -> Architectural Corridor -> Swiss Title Reveal -> Seamless Entry
   const tl = gsap.timeline({
     onComplete: () => {
       introDone = true;
@@ -449,29 +422,29 @@ document.querySelectorAll(".badge").forEach((b, i) => b.style.setProperty("--i",
     }
   });
 
-  // 1. THE VOID: Subtle pulse of the distant point of light
-  tl.to(core.scale, { x: 1.8, y: 1.8, z: 1.8, duration: 0.7, ease: "power2.inOut", yoyo: true, repeat: 1 }, 0)
-  // 2. THE AWAKENING: Light expands into the 3D structure & camera travels in
-    .to(uniforms.uPulse, { value: 1.0, duration: 1.8, ease: "power3.out" }, 0.9)
-    .to(knot.scale, { x: 1, y: 1, z: 1, duration: 1.9, ease: "expo.out" }, 0.9)
-    .to(cageMat, { opacity: 0.18, duration: 1.6, ease: "power2.out" }, 1.1)
-    .to(rings.map(r => r.material), { opacity: 0.32, duration: 1.4, stagger: 0.15 }, 1.2)
-    .to(camera.position, { z: 8.2, duration: 2.3, ease: "power3.inOut" }, 0.9)
-    .to(coreMat, { opacity: 0.0, duration: 0.8 }, 1.6)
-  // 3. THE REVEAL: Letters emerge independently with precision
+  // 1. THE VOID: Razor-thin horizon slit opens in total darkness
+  tl.to(slit.scale, { x: 1, duration: 0.9, ease: "expo.inOut" }, 0.1)
+    .to(slitMat, { opacity: 0, duration: 0.6, ease: "power2.out" }, 1.1)
+  // 2. THE AWAKENING: Architectural fins rise & key light illuminates brushed metal
+    .to(keyLight, { intensity: 7.5, duration: 1.8, ease: "power2.out" }, 0.85)
+    .to(rimLight, { intensity: 1.8, duration: 1.8, ease: "power2.out" }, 1.0)
+    .to(fins.map(f => f.scale), { y: 1, duration: 1.4, stagger: 0.025, ease: "expo.out" }, 0.9)
+    .to(camera.position, { z: 6.5, duration: 2.6, ease: "power3.inOut" }, 0.9)
+  // 3. THE REVEAL: Editorial Swiss-style letter reveal (no cheesy spin)
     .fromTo(letters,
-      { opacity: 0, y: 80, z: -180, rotationX: 48, filter: "blur(14px)" },
-      { opacity: 1, y: 0, z: 0, rotationX: 0, filter: "blur(0px)", duration: 1.15, stagger: 0.055, ease: "expo.out" },
-      2.2
+      { opacity: 0, y: 28, filter: "blur(8px)" },
+      { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.0, stagger: 0.04, ease: "power4.out" },
+      2.1
     )
-    .to(subEl, { opacity: 1, y: -6, duration: 0.9, ease: "power2.out" }, 2.9)
-  // 5. THE TRANSFORMATION: Camera surges through, title dissolves into homepage
-    .to(camera.position, { z: -6, duration: 1.3, ease: "power3.in" }, 4.2)
-    .to([titleEl, subEl], { opacity: 0, scale: 1.08, filter: "blur(12px)", duration: 0.8, ease: "power2.in" }, 4.35)
+    .fromTo(titleEl, { letterSpacing: "0.08em" }, { letterSpacing: "-0.055em", duration: 1.4, ease: "power3.out" }, 2.1)
+    .to(subEl, { opacity: 0.65, y: -4, duration: 0.9, ease: "power2.out" }, 2.7)
+  // 5. THE TRANSFORMATION: Glide past the corridor into the working homepage
+    .to(camera.position, { z: -4, duration: 1.3, ease: "power3.in" }, 4.0)
+    .to([titleEl, subEl], { opacity: 0, y: -18, duration: 0.75, ease: "power2.in" }, 4.15)
     .add(() => {
       scene.background = null;
       document.body.classList.remove("intro-active");
-    }, 4.7);
+    }, 4.5);
 
   // Skip / Enter immediately
   skipBtn.onclick = () => {
